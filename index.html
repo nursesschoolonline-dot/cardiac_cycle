@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>心動週期動畫</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f8f7f4;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    border: 0.5px solid #d3d1c7;
+    padding: 20px;
+    max-width: 720px;
+    width: 100%;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+  h1 {
+    font-size: 17px;
+    font-weight: 500;
+    color: #2c2c2a;
+    text-align: center;
+    margin-bottom: 4px;
+  }
+
+  /* 步驟指示器 */
+  .dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 10px 0 3px;
+  }
+  .dot {
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    border: 1.5px solid #b4b2a9;
+    background: transparent;
+    transition: all 0.25s;
+    cursor: pointer;
+  }
+  .dot.cur  { background: #1D9E75; border-color: #1D9E75; }
+  .dot.past { background: #b4b2a9; }
+  .dot-line { width: 18px; height: 1px; background: #d3d1c7; }
+  #sc {
+    text-align: center;
+    font-size: 11px;
+    color: #888780;
+    margin-bottom: 4px;
+  }
+
+  /* SVG */
+  svg { display: block; overflow: visible; }
+
+  /* 說明框 */
+  .desc-box {
+    margin: 4px 0 10px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 0.5px solid #d3d1c7;
+    background: #f8f7f4;
+  }
+  #ttl {
+    font-size: 15px;
+    font-weight: 500;
+    color: #2c2c2a;
+    margin-bottom: 5px;
+  }
+  #dsc {
+    font-size: 13px;
+    line-height: 1.8;
+    color: #5f5e5a;
+  }
+
+  /* 圖例 */
+  .legend {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    align-items: center;
+    margin: 0 0 10px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: #888780;
+  }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+
+  /* 按鈕 */
+  .btns {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+  button {
+    padding: 8px 22px;
+    border: 0.5px solid #b4b2a9;
+    border-radius: 20px;
+    background: transparent;
+    color: #444441;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.18s;
+    font-family: inherit;
+  }
+  button:hover { background: #f1efe8; }
+  button.primary {
+    background: #1D9E75;
+    color: #fff;
+    border-color: #1D9E75;
+    font-weight: 500;
+  }
+  button.primary:hover { opacity: 0.88; }
+  button:disabled { opacity: 0.35; cursor: default; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>心動週期動畫</h1>
+
+  <div class="dots" id="dotRow"></div>
+  <div id="sc">步驟 1 / 5</div>
+
+  <svg id="sv" width="100%" viewBox="0 0 680 420">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <!-- 剪裁：左半（右心房室） -->
+    <clipPath id="clL"><path d="M340,115 C310,85 270,68 230,72 C175,78 135,115 120,160 C105,205 115,255 140,295 C165,335 200,365 230,385 C265,407 310,415 340,400 Z"/></clipPath>
+    <!-- 剪裁：右半（左心房室） -->
+    <clipPath id="clR"><path d="M340,115 C370,85 410,68 450,72 C505,78 545,115 560,160 C575,205 565,255 540,295 C515,335 480,365 450,385 C415,407 370,415 340,400 Z"/></clipPath>
+  </defs>
+
+  <!-- ══ 心臟外框（整體愛心輪廓） ══ -->
+  <!--
+    心形：兩個上圓弧 + 往下收尖
+    cx=340, 尖端 y≈400, 頂部兩個凸起在 y≈72
+  -->
+  <!-- 右心底色（左半） -->
+  <path id="bgL"
+    d="M340,115 C310,85 270,68 230,72 C175,78 135,115 120,160 C105,205 115,255 140,295 C165,335 200,365 230,385 C265,407 310,415 340,400 Z"
+    fill="#EBF4FC" stroke="none"/>
+
+  <!-- 左心底色（右半） -->
+  <path id="bgR"
+    d="M340,115 C370,85 410,68 450,72 C505,78 545,115 560,160 C575,205 565,255 540,295 C515,335 480,365 450,385 C415,407 370,415 340,400 Z"
+    fill="#FDECEA" stroke="none"/>
+
+  <!-- 右心室血液（左下，可縮放） -->
+  <g id="rvBloodG" style="transform-origin:230px 310px">
+    <path clip-path="url(#clL)"
+      d="M340,400 C310,415 265,407 230,385 C200,365 165,335 140,295 C115,255 105,205 120,160 L340,160 Z"
+      fill="#1D9E75" id="rvBloodEl" opacity="0.28"/>
+  </g>
+
+  <!-- 左心室血液（右下，可縮放） -->
+  <g id="lvBloodG" style="transform-origin:450px 310px">
+    <path clip-path="url(#clR)"
+      d="M340,400 C370,415 415,407 450,385 C480,365 515,335 540,295 C565,255 575,205 560,160 L340,160 Z"
+      fill="#D85A30" id="lvBloodEl" opacity="0.28"/>
+  </g>
+
+  <!-- 心房區（左上，右心房） -->
+  <g id="raG" style="transform-origin:230px 118px">
+    <path clip-path="url(#clL)"
+      d="M120,160 C135,115 175,78 230,72 C270,68 310,85 340,115 L340,160 Z"
+      fill="#D6EAF8" id="raEl"/>
+  </g>
+
+  <!-- 心房區（右上，左心房） -->
+  <g id="laG" style="transform-origin:450px 118px">
+    <path clip-path="url(#clR)"
+      d="M560,160 C545,115 505,78 450,72 C410,68 370,85 340,115 L340,160 Z"
+      fill="#FAD7CC" id="laEl"/>
+  </g>
+
+  <!-- 整體輪廓線（最上層，不擋血液） -->
+  <path id="heartOutline"
+    d="M340,115
+       C310,85 270,68 230,72
+       C175,78 135,115 120,160
+       C105,205 115,255 140,295
+       C165,335 200,365 230,385
+       C265,407 310,415 340,400
+       C370,415 415,407 450,385
+       C480,365 515,335 540,295
+       C565,255 575,205 560,160
+       C545,115 505,78 450,72
+       C410,68 370,85 340,115 Z"
+    fill="none" stroke="#888" stroke-width="2.2"/>
+
+  <!-- 中隔線 -->
+  <line x1="340" y1="108" x2="340" y2="400" stroke="#aaa" stroke-width="1.5" stroke-dasharray="6 4" opacity="0.6"/>
+
+  <!-- 房室間隔線（橫向） -->
+  <line x1="122" y1="160" x2="558" y2="160" stroke="#aaa" stroke-width="1" stroke-dasharray="4 3" opacity="0.5"/>
+
+  <!-- 標籤 -->
+  <text x="205" y="130" text-anchor="middle" font-size="13" font-weight="500" fill="#185FA5" font-family="sans-serif">右心房</text>
+  <text x="475" y="130" text-anchor="middle" font-size="13" font-weight="500" fill="#791F1F" font-family="sans-serif">左心房</text>
+  <text x="205" y="295" text-anchor="middle" font-size="13" font-weight="500" fill="#185FA5" font-family="sans-serif">右心室</text>
+  <text x="475" y="295" text-anchor="middle" font-size="13" font-weight="500" fill="#791F1F" font-family="sans-serif">左心室</text>
+
+  <!-- ══ 瓣膜圓點 ══ -->
+  <!-- 三尖瓣（房室瓣 右，y=160） -->
+  <circle id="tvL" cx="220" cy="160" r="8" fill="#E24B4A" stroke="#fff" stroke-width="1.5"/>
+  <circle id="tvR" cx="260" cy="160" r="8" fill="#E24B4A" stroke="#fff" stroke-width="1.5"/>
+
+  <!-- 二尖瓣（房室瓣 左，y=160） -->
+  <circle id="mvL" cx="420" cy="160" r="8" fill="#E24B4A" stroke="#fff" stroke-width="1.5"/>
+  <circle id="mvR" cx="460" cy="160" r="8" fill="#E24B4A" stroke="#fff" stroke-width="1.5"/>
+
+  <!-- 肺動脈瓣（右心室出口） -->
+  <circle id="pvL" cx="220" cy="365" r="8" fill="#E24B4A" stroke="#fff" stroke-width="1.5"/>
+  <circle id="pvR" cx="260" cy="365" r="8" fill="#E24B4A" stroke="#fff" stroke-width="1.5"/>
+  <text x="180" y="383" font-size="10" fill="#854F0B" font-family="sans-serif">肺動脈瓣</text>
+
+  <!-- 主動脈瓣（左心室出口） -->
+  <circle id="avL" cx="420" cy="365" r="8" fill="#E24B4A" stroke="#fff" stroke-width="1.5"/>
+  <circle id="avR" cx="460" cy="365" r="8" fill="#E24B4A" stroke="#fff" stroke-width="1.5"/>
+  <text x="432" y="383" font-size="10" fill="#854F0B" font-family="sans-serif">主動脈瓣</text>
+
+  <!-- 靜脈入口箭頭 -->
+  <line id="arSVC" x1="205" y1="36" x2="205" y2="68" stroke="#1D9E75" stroke-width="2.5" marker-end="url(#ar)" opacity="0"/>
+  <text x="145" y="52" font-size="11" fill="#0F6E56" font-family="sans-serif" id="lblSVC" opacity="0">腔靜脈</text>
+
+  <line id="arPV" x1="475" y1="36" x2="475" y2="68" stroke="#D85A30" stroke-width="2.5" marker-end="url(#ar)" opacity="0"/>
+  <text x="488" y="52" font-size="11" fill="#A32D2D" font-family="sans-serif" id="lblPV" opacity="0">肺靜脈</text>
+
+  <!-- 動脈出口箭頭 -->
+  <line id="arPA" x1="205" y1="392" x2="205" y2="416" stroke="#1D9E75" stroke-width="2.5" marker-end="url(#ar)" opacity="0"/>
+  <text x="80" y="413" font-size="11" fill="#0F6E56" font-family="sans-serif" id="lblPA" opacity="0">→ 肺動脈</text>
+
+  <line id="arAO" x1="475" y1="392" x2="475" y2="416" stroke="#D85A30" stroke-width="2.5" marker-end="url(#ar)" opacity="0"/>
+  <text x="488" y="413" font-size="11" fill="#A32D2D" font-family="sans-serif" id="lblAO" opacity="0">→ 主動脈</text>
+
+  <!-- 粒子層 -->
+  <g id="pts"></g>
+  </svg>
+
+  <div class="desc-box">
+    <div id="ttl"></div>
+    <div id="dsc"></div>
+  </div>
+
+  <div class="legend">
+    <span><svg width="16" height="16"><circle cx="8" cy="8" r="7" fill="#1D9E75"/></svg>瓣膜開（圓點分開）</span>
+    <span><svg width="16" height="16"><circle cx="8" cy="8" r="7" fill="#E24B4A"/></svg>瓣膜關（圓點靠攏）</span>
+    <span><svg width="22" height="14"><rect x="0" y="4" width="22" height="6" rx="3" fill="#1D9E75" opacity="0.55"/></svg>缺氧血</span>
+    <span><svg width="22" height="14"><rect x="0" y="4" width="22" height="6" rx="3" fill="#D85A30" opacity="0.55"/></svg>含氧血</span>
+  </div>
+
+  <div class="btns">
+    <button id="bP" onclick="prev()">← 上一步</button>
+    <button class="primary" id="bN" onclick="next()">下一步 →</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════
+// 瓣膜圓點座標系統
+// open=true  → 圓點分開（距中心 ±20）
+// open=false → 圓點靠攏（距中心 ±2，幾乎接觸）
+// ══════════════════════════════════════════════════
+
+const VALVES = {
+  tv: { cy: 160, cx: 240, ids: ['tvL','tvR'], label: null },
+  mv: { cy: 160, cx: 440, ids: ['mvL','mvR'], label: null },
+  pv: { cy: 365, cx: 240, ids: ['pvL','pvR'], label: null },
+  av: { cy: 365, cx: 440, ids: ['avL','avR'], label: null },
+};
+
+const OPEN_COLOR  = '#1D9E75';
+const CLOSE_COLOR = '#E24B4A';
+const OPEN_SPREAD  = 20;   // 每個圓點距中心距離（開）
+const CLOSE_SPREAD = 3;    // 關閉時緊靠（幾乎貼在一起）
+
+function setValve(name, open) {
+  const v = VALVES[name];
+  const spread = open ? OPEN_SPREAD : CLOSE_SPREAD;
+  const color  = open ? OPEN_COLOR  : CLOSE_COLOR;
+  const [idL, idR] = v.ids;
+  const elL = document.getElementById(idL);
+  const elR = document.getElementById(idR);
+  if (!elL || !elR) return;
+  elL.style.transition = 'cx 0.4s ease, fill 0.3s';
+  elR.style.transition = 'cx 0.4s ease, fill 0.3s';
+  elL.setAttribute('cx', v.cx - spread);
+  elR.setAttribute('cx', v.cx + spread);
+  elL.setAttribute('fill', color);
+  elR.setAttribute('fill', color);
+}
+
+// ══════════════════════════════════════════════════
+// 血液量（血液路徑透明度）
+// ══════════════════════════════════════════════════
+function setBlood(rvVal, lvVal) {
+  const rvEl = document.getElementById('rvBloodEl');
+  const lvEl = document.getElementById('lvBloodEl');
+  if (rvEl) { rvEl.style.transition = 'opacity 0.55s'; rvEl.style.opacity = 0.04 + rvVal * 0.5; }
+  if (lvEl) { lvEl.style.transition = 'opacity 0.55s'; lvEl.style.opacity = 0.04 + lvVal * 0.5; }
+}
+
+// ══════════════════════════════════════════════════
+// 心腔縮放（用 transform scale，以各腔室中心為原點）
+// ══════════════════════════════════════════════════
+function scaleChamber(id, sx, sy, ox, oy) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.transition = 'transform 0.55s cubic-bezier(.4,0,.2,1)';
+  el.style.transformOrigin = `${ox}px ${oy}px`;
+  el.style.transform = `scale(${sx},${sy})`;
+}
+
+// ══════════════════════════════════════════════════
+// 箭頭可見性
+// ══════════════════════════════════════════════════
+const ARROW_IDS = ['arSVC','lblSVC','arPV','lblPV','arPA','lblPA','arAO','lblAO'];
+function setArrows(cfg) {
+  ARROW_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.opacity = cfg[id] ? '1' : '0';
+  });
+}
+
+// ══════════════════════════════════════════════════
+// 粒子
+// ══════════════════════════════════════════════════
+let ptTimers = [];
+function clearPts() {
+  ptTimers.forEach(t => { clearTimeout(t); clearInterval(t); });
+  ptTimers = [];
+  document.getElementById('pts').innerHTML = '';
+}
+function spawnWave(groups) {
+  const g = document.getElementById('pts');
+  groups.forEach(pg => {
+    for (let i = 0; i < pg.n; i++) {
+      const delay = i * 200 + Math.random() * 80;
+      const t = setTimeout(() => {
+        const jx = (Math.random() - 0.5) * 18;
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', pg.x + jx);
+        c.setAttribute('cy', pg.y);
+        c.setAttribute('r', 5 + Math.random() * 3);
+        c.setAttribute('fill', pg.c);
+        c.setAttribute('opacity', '0');
+        c.style.transition = 'cy 0.65s ease, opacity 0.3s';
+        g.appendChild(c);
+        requestAnimationFrame(() => {
+          c.setAttribute('opacity', '0.9');
+          c.setAttribute('cy', pg.ty + (Math.random() - 0.5) * 12);
+        });
+        setTimeout(() => c.setAttribute('opacity', '0'), 750);
+        setTimeout(() => { if (c.parentNode) c.parentNode.removeChild(c); }, 1100);
+      }, delay);
+      ptTimers.push(t);
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════
+// 步驟定義
+//
+// rvScale / lvScale：心室縮放比例
+// raScale / laScale：心房縮放比例
+// rvBlood / lvBlood：血液量 0~1
+//
+// 重點修正：
+//  步驟③（等容收縮）：房室瓣剛關閉，
+//    心室維持步驟②結束時的最大值(scale=1.0, blood=1.0)
+//  步驟⑤（等容舒張）：動脈瓣剛關閉，
+//    心室維持步驟④結束時的縮小值(scale=0.68, blood=0.15)
+//    心房維持步驟④結束時的值
+// ══════════════════════════════════════════════════
+const steps = [
+  {
+    t: '① 舒張期：靜脈血液回流',
+    d: '心臟完全放鬆。<b>房室瓣開啟</b>（圓點分開，綠色），<b>動脈瓣關閉</b>（圓點靠攏，紅色）。靜脈血液被動流入心房→心室，心室充血膨脹。<br><span style="font-size:11px;color:#888">注意兩側心室血液色塊升高（充血中）</span>',
+    tv: true, mv: true, pv: false, av: false,
+    rvScale: 1.0,  lvScale: 1.0,  raScale: 1.0,  laScale: 1.0,
+    rvBlood: 0.75, lvBlood: 0.75,
+    arrows: { arSVC:true, lblSVC:true, arPV:true, lblPV:true, arPA:false, lblPA:false, arAO:false, lblAO:false },
+    pts: [
+      { x:205, y:42, ty:120, c:'#1D9E75', n:4 },
+      { x:475, y:42, ty:120, c:'#D85A30', n:4 },
+      { x:220, y:162, ty:250, c:'#1D9E75', n:3 },
+      { x:460, y:162, ty:250, c:'#D85A30', n:3 },
+    ]
+  },
+  {
+    t: '② 心房收縮：將血擠入心室',
+    d: '<b>心房主動收縮</b>（注意兩側心房明顯縮小），將剩餘血液擠入心室。房室瓣仍開啟。心室達到<b>最大充盈量</b>。<br><span style="font-size:11px;color:#888">心房向內夾緊，心室血液量達到最高點</span>',
+    tv: true, mv: true, pv: false, av: false,
+    rvScale: 1.0,  lvScale: 1.0,  raScale: 0.68, laScale: 0.68,
+    rvBlood: 1.0,  lvBlood: 1.0,
+    arrows: { arSVC:false, lblSVC:false, arPV:false, lblPV:false, arPA:false, lblPA:false, arAO:false, lblAO:false },
+    pts: [
+      { x:220, y:155, ty:240, c:'#1D9E75', n:5 },
+      { x:460, y:155, ty:240, c:'#D85A30', n:5 },
+    ]
+  },
+  {
+    t: '③ 等容收縮：閘門全關，心室憋壓',
+    d: '心室開始收縮，壓力急升 → <b>房室瓣關閉</b>（圓點靠攏，紅色，產生第一心音 S₁）。動脈壓尚高，<b>動脈瓣還沒開</b>。心室像握緊拳頭在蓄力。<br><span style="font-size:11px;color:#888">心室容積維持上一步最大值，只有壓力在上升</span>',
+    tv: false, mv: false, pv: false, av: false,
+    rvScale: 1.0,  lvScale: 1.0,  raScale: 0.68, laScale: 0.68,
+    rvBlood: 1.0,  lvBlood: 1.0,
+    arrows: { arSVC:false, lblSVC:false, arPV:false, lblPV:false, arPA:false, lblPA:false, arAO:false, lblAO:false },
+    pts: []
+  },
+  {
+    t: '④ 心室射血：血液打出心臟',
+    d: '心室壓力超越動脈壓 → <b>動脈瓣打開</b>（圓點分開，綠色）。<b>心室強力收縮變小</b>，右心室射血入肺動脈，左心室射血入主動脈。<br><span style="font-size:11px;color:#888">注意心室大幅縮小，射出約 60% 的血液（射血分率）</span>',
+    tv: false, mv: false, pv: true, av: true,
+    rvScale: 0.65, lvScale: 0.65, raScale: 0.68, laScale: 0.68,
+    rvBlood: 0.12, lvBlood: 0.12,
+    arrows: { arSVC:false, lblSVC:false, arPV:false, lblPV:false, arPA:true, lblPA:true, arAO:true, lblAO:true },
+    pts: [
+      { x:205, y:376, ty:414, c:'#1D9E75', n:5 },
+      { x:475, y:376, ty:414, c:'#D85A30', n:5 },
+    ]
+  },
+  {
+    t: '⑤ 等容舒張：動脈瓣關閉，準備下一輪',
+    d: '心室放鬆，壓力下降 → <b>動脈瓣關閉</b>（圓點靠攏，紅色，產生第二心音 S₂）。心室維持縮小狀態，等待靜脈血回流。循環完成，準備下一個心動週期！<br><span style="font-size:11px;color:#888">心室容積維持上一步射血後的縮小狀態</span>',
+    tv: false, mv: false, pv: false, av: false,
+    rvScale: 0.65, lvScale: 0.65, raScale: 1.0,  laScale: 1.0,
+    rvBlood: 0.12, lvBlood: 0.12,
+    arrows: { arSVC:false, lblSVC:false, arPV:false, lblPV:false, arPA:false, lblPA:false, arAO:false, lblAO:false },
+    pts: []
+  }
+];
+
+// ══ 步驟導航 ══
+let cur = 0;
+
+function buildDots() {
+  const row = document.getElementById('dotRow');
+  steps.forEach((_, i) => {
+    if (i > 0) {
+      const line = document.createElement('div');
+      line.className = 'dot-line';
+      row.appendChild(line);
+    }
+    const d = document.createElement('div');
+    d.className = 'dot';
+    d.id = 'sd' + i;
+    d.onclick = () => go(i);
+    row.appendChild(d);
+  });
+}
+
+function applyStep(i) {
+  const s = steps[i];
+
+  document.getElementById('ttl').innerHTML = s.t;
+  document.getElementById('dsc').innerHTML = s.d;
+  document.getElementById('sc').textContent = `步驟 ${i + 1} / ${steps.length}`;
+
+  steps.forEach((_, idx) => {
+    const d = document.getElementById('sd' + idx);
+    if (!d) return;
+    d.className = 'dot' + (idx === i ? ' cur' : idx < i ? ' past' : '');
+  });
+
+  document.getElementById('bP').disabled = i === 0;
+  document.getElementById('bN').textContent = i === steps.length - 1 ? '↩ 重新開始' : '下一步 →';
+
+  // 瓣膜
+  setValve('tv', s.tv);
+  setValve('mv', s.mv);
+  setValve('pv', s.pv);
+  setValve('av', s.av);
+
+  // 血液量
+  setBlood(s.rvBlood, s.lvBlood);
+
+  // 心腔縮放
+  scaleChamber('rvBloodG', s.rvScale, s.rvScale, 230, 310);
+  scaleChamber('lvBloodG', s.lvScale, s.lvScale, 450, 310);
+  scaleChamber('raG',      s.raScale, s.raScale, 230, 118);
+  scaleChamber('laG',      s.laScale, s.laScale, 450, 118);
+
+  // 箭頭
+  setArrows(s.arrows);
+
+  // 粒子
+  clearPts();
+  if (s.pts.length) {
+    spawnWave(s.pts);
+    const stepIdx = i;
+    const iv = setInterval(() => {
+      if (cur !== stepIdx) { clearInterval(iv); return; }
+      spawnWave(s.pts);
+    }, 1400);
+    ptTimers.push(iv);
+  }
+}
+
+function go(i)  { cur = i; applyStep(i); }
+function next() { go(cur < steps.length - 1 ? cur + 1 : 0); }
+function prev() { if (cur > 0) go(cur - 1); }
+
+buildDots();
+applyStep(0);
+</script>
+</body>
+</html>
